@@ -2,7 +2,9 @@ import path from 'node:path'
 import { expect, test } from '@playwright/test'
 
 const fixture = (f: string) => path.join(import.meta.dirname, '..', 'fixtures', f)
-const WORKER = /pdf\.worker[^/?]*\.mjs$/
+// The worker script itself. Vite's dev server adds "?import" when pdf.js falls back to loading it
+// with import(); "?url" is only the module holding its address, so that one is left alone.
+const WORKER = /pdf\.worker[^/?]*\.mjs(\?import)?$/
 
 // page.route can't see requests a service worker makes.
 test.use({ serviceWorkers: 'block' })
