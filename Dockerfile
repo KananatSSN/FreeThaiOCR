@@ -20,7 +20,7 @@ ENV VITE_PROMPTPAY_ID=$VITE_PROMPTPAY_ID VITE_DONATE_URL=$VITE_DONATE_URL VITE_R
 RUN npm run build
 
 # Serve: unprivileged nginx (listens on 8080, runs as a non-root user).
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.30-alpine
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080

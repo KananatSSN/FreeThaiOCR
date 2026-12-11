@@ -1,8 +1,10 @@
 // Loading user files: images decode to one page; PDFs render page by page
 // with pdf.js (all in the browser, nothing uploaded anywhere).
-import * as pdfjs from 'pdfjs-dist'
-import type { PDFDocumentProxy } from 'pdfjs-dist'
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+// The legacy build carries polyfills: the default one needs JavaScript features only the
+// newest browsers have, and PDFs failed to open in anything older.
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
+import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import pdfjsPkg from 'pdfjs-dist/package.json'
 import type { DocKind, FileEntry, FileMeta } from '@/state/store'
 
