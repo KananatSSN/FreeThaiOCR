@@ -1,4 +1,5 @@
 import type Konva from 'konva'
+import { AlertCircle } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Image as KImage, Layer, Line, Rect, Stage } from 'react-konva'
 import { useTranslation } from 'react-i18next'
@@ -30,6 +31,23 @@ function Legend() {
           {t(`confidence.${k}`)}
         </span>
       ))}
+    </div>
+  )
+}
+
+/** Shown instead of a page when the file couldn't be opened at all. */
+function OpenError({ name, error }: { name: string; error?: string }) {
+  const { t } = useTranslation()
+  return (
+    <div role="alert" className="absolute inset-0 flex cursor-default items-center justify-center p-4">
+      <div className="flex max-w-md items-start gap-3 rounded-xl border border-destructive/40 bg-background px-4 py-3 text-sm shadow-lg">
+        <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="font-medium break-words">{t('files.openFailed', { name })}</p>
+          <p className="text-muted-foreground">{t('files.openFailedHint')}</p>
+          {error && <p className="text-xs break-words text-muted-foreground">{error}</p>}
+        </div>
+      </div>
     </div>
   )
 }
@@ -84,6 +102,7 @@ export interface ViewerHandle {
 export function PageViewer({ onReady }: { onReady?: (h: ViewerHandle) => void }) {
   const file = useActiveFile()
   const fileId = file?.id
+  const failed = file?.status === 'error'
   const current = useApp((s) => s.current)
   const page = useActivePage()
   const hoveredLine = useApp((s) => s.hoveredLine)
@@ -178,7 +197,8 @@ export function PageViewer({ onReady }: { onReady?: (h: ViewerHandle) => void })
 
   return (
     <div ref={wrapRef} className="relative h-full w-full touch-none overflow-hidden bg-muted/60" style={{ cursor: 'grab' }}>
-      {size.width > 0 && (
+      {failed && <OpenError name={file.path} error={file.error} />}
+      {size.width > 0 && !failed && (
         <Stage
           ref={stageRef}
           width={size.width}

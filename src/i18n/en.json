@@ -148,6 +148,8 @@
     "more": "More",
     "clear": "Remove all files",
     "error": "Unreadable",
+    "openFailed": "Couldn't open {{name}}",
+    "openFailedHint": "The file may be damaged or password-protected. If other files fail too, update your browser or turn off content-blocking extensions for this site.",
     "expandAll": "Expand all folders",
     "collapseAll": "Collapse all folders"
   },
