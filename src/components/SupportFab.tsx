@@ -8,7 +8,7 @@ import { hireDirectUrl, hireEnabled } from '@/lib/hire'
 import { HireDialog } from './HireDialog'
 
 const REPO_URL = import.meta.env.VITE_REPO_URL?.trim()
-const MODEL_URL = 'https://huggingface.co/iapp/OpenThai2.1-OCR-Text-20261118'
+const MODEL_URL = 'https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127'
 const AKSON_URL = 'https://huggingface.co/Remtir/AksonOCR-Lite'
 // Layout: the items stand in one column straight above the round button, evenly
 // spaced, each with its label to its left at the same distance. Sizes in px.

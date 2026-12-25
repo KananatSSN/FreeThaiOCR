@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Derived from runtime/line_engine.py in iapp/OpenThai2.1-OCR-Text-20261118
-// (https://huggingface.co/iapp/OpenThai2.1-OCR-Text-20261118), Copyright (c) iApp Technology,
+// Derived from runtime/line_engine.py in iapp/OpenThai2.2-OCR-Text-20261127
+// (https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127), Copyright (c) iApp Technology,
 // licensed under the Apache License 2.0. Ported to TypeScript and modified by the
 // FreeThaiOCR contributors. See NOTICE.
 // Engine settings: the reference DEFAULTS, then det.yml's PostProcess values,
@@ -46,6 +46,8 @@ export interface OcrConfig {
   cols: { list_rep: number; list_facing: number; list_max_w: number; list_enum: number }
   /** Second recognizer for loopless Thai fonts; file "" = off. */
   rec2: { file: string; min_mixed: number }
+  /** Classifier that turns an old-style ๙ read as ๕ back into ๙; file "" = off. */
+  judge9: { file: string; threshold: number }
   join: { thai_no_space: boolean; decimal_comma: boolean; paragraphs: boolean; paragraph_gap: number }
 }
 
@@ -62,6 +64,7 @@ export const DEFAULTS: OcrConfig = {
   marks: { enabled: true, max_gap: 0.35, max_ext: 0.9, max_height: 0.9, margin: 0, page_share: 0.25, page_min: 3, keep_base: true },
   cols: { list_rep: 0.6, list_facing: 0, list_max_w: 10, list_enum: 0 },
   rec2: { file: '', min_mixed: 1 },
+  judge9: { file: '', threshold: 0.95 },
   join: { thai_no_space: false, decimal_comma: false, paragraphs: false, paragraph_gap: 1 },
 }
 

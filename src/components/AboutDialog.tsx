@@ -24,7 +24,7 @@ export function AboutDialog() {
           <p className="text-muted-foreground">{t('about.limits')}</p>
           <p>
             {t('about.model')}{' '}
-            <a className="underline underline-offset-4" href="https://huggingface.co/iapp/OpenThai2.1-OCR-Text-20261118" target="_blank" rel="noopener noreferrer">
+            <a className="underline underline-offset-4" href="https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127" target="_blank" rel="noopener noreferrer">
               Hugging Face
             </a>
           </p>

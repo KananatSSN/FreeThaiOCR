@@ -65,8 +65,8 @@ export class TableStructure {
     r.delete()
     const [logitsT, boxesT] = await this.model.runAll({ pixel_values: { data, dims: [1, 3, rh, rw] } })
     const [, Q, C] = logitsT.dims
-    const logits = logitsT.data
-    const boxes = boxesT.data
+    const logits = logitsT.data as Float32Array
+    const boxes = boxesT.data as Float32Array
     const out: TatrObject[] = []
     for (let q = 0; q < Q; q++) {
       let mx = -Infinity

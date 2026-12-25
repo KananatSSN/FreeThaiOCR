@@ -29,7 +29,7 @@ export async function session(file: string, key = 'openthai'): Promise<Inference
     },
     async runAll(named) {
       const out = await s.run(Object.fromEntries(Object.entries(named).map(([k, v]) => [k, new ort.Tensor('float32', v.data, v.dims)])))
-      return s.outputNames.map((n) => ({ data: out[n].data as Float32Array | Int32Array, dims: out[n].dims }))
+      return s.outputNames.map((n) => ({ data: out[n].data as Float32Array | Int32Array | BigInt64Array, dims: out[n].dims }))
     },
   }
 }
@@ -43,6 +43,7 @@ export function loadEngine() {
       det: await session('det.onnx'),
       rec: await session('rec.onnx'),
       rec2: await session('rec2.onnx'),
+      judge9: await session('judge9.onnx'),
       recDict: readFileSync(path.join(modelDir(), 'rec_dict.txt'), 'utf8'),
       configJson: JSON.parse(readFileSync(path.join(modelDir(), 'config.json'), 'utf8')),
       detYml: readFileSync(path.join(modelDir(), 'det.yml'), 'utf8'),
@@ -95,7 +96,7 @@ export function loadAkson() {
       docOri: await s('doc_ori.onnx'),
       lineOri: await s('textline_ori.onnx'),
       charset: JSON.parse(readFileSync(path.join(modelDir('akson'), 'rec_charset.json'), 'utf8')),
-      loadLayout: async () => ({ layout: await s('layout.onnx'), tatr: await s('tatr.onnx') }),
+      loadLayout: async () => ({ layout: await s('layout_v4.onnx'), tatr: await s('tatr.onnx') }),
     })
     return { engine, cv }
   })()

@@ -13,7 +13,7 @@ import { words } from '../layout'
 import type { InferenceModel } from '../model'
 import type { CharSpan } from '../recognize'
 import { detectLines } from './det'
-import { type LayoutBlock, LayoutDetector } from './layout'
+import { fillMissingOrder, type LayoutBlock, LayoutDetector } from './layout'
 import { type Angle, LineOrientation, PageOrientation, rotateCcw } from './orient'
 import { AksonRecognizer } from './rec'
 import { gridToHtml, TableStructure } from './table'
@@ -21,6 +21,11 @@ import { gridToHtml, TableStructure } from './table'
 const HEADING_LABELS = new Set(['doc_title', 'paragraph_title'])
 const TABLE_LABELS = new Set(['table'])
 const FIGURE_LABELS = new Set(['image', 'chart', 'seal'])
+/** Blocks a line just outside them may join, within SNAP line heights. */
+const ABSORB_LABELS = new Set([
+  'abstract', 'aside_text', 'content', 'doc_title', 'figure_title', 'footnote', 'paragraph_title', 'reference', 'reference_content', 'text', 'vision_footnote',
+])
+const SNAP = 0.5
 const FORMULA_LABELS = new Set(['display_formula', 'inline_formula', 'algorithm'])
 
 export interface AksonFiles {
@@ -45,7 +50,8 @@ interface WorkBlock {
   label: string
   score: number
   bbox: BBox
-  order: number
+  /** null until fillMissingOrder places it. */
+  order: number | null
   html?: string
   lines?: number[]
 }
@@ -155,28 +161,53 @@ export function filterBadLines(lines: AksonLine[], overlapMin = 0.5, band = 0.45
   return lines.filter((_, i) => !drop.has(i))
 }
 
-/** assign_lines: each line to the block holding its centre (else the nearest), so no text is dropped. */
-function assignLines(lines: AksonLine[], idxs: number[], regions: WorkBlock[]) {
+/** _gap: distance between two boxes (0 when they touch or overlap). */
+const gap = (a: BBox, b: BBox) => Math.hypot(Math.max(b[0] - a[2], 0, a[0] - b[2]), Math.max(b[1] - a[3], 0, a[1] - b[3]))
+
+/**
+ * assign_lines: give every line to a block, so no detected text is dropped: the one holding its
+ * centre, or a text block it touches (gap under half a line). Lines the layout model left
+ * uncovered are returned as new text blocks, read where they stand. `others` are the page's other
+ * blocks (tables): a new block never spans one.
+ */
+function assignLines(lines: AksonLine[], idxs: number[], regions: WorkBlock[], others: WorkBlock[]): WorkBlock[] {
   for (const r of regions) r.lines ??= []
+  const loose: number[] = []
   for (const i of idxs) {
     const lb = lines[i].bbox
     const c = center(lb)
     const hits = regions.filter((r) => inside(c, r.bbox))
-    let best: WorkBlock | undefined
     if (hits.length) {
       const la = Math.max(1, area(lb))
-      best = argmaxBy(hits, (r) => [overlap(lb, r.bbox) / la, FIGURE_LABELS.has(r.label) ? 0 : 1, -area(r.bbox)])
-    } else if (regions.length) {
-      const d = (r: WorkBlock) => {
-        const b = r.bbox
-        const dx = Math.max(b[0] - c[0], 0, c[0] - b[2])
-        const dy = Math.max(b[1] - c[1], 0, c[1] - b[3])
-        return Math.hypot(dx, dy)
-      }
-      best = argmaxBy(regions, (r) => [-d(r)])
+      argmaxBy(hits, (r) => [overlap(lb, r.bbox) / la, FIGURE_LABELS.has(r.label) ? 0 : 1, -area(r.bbox)]).lines!.push(i)
+      continue
     }
-    best?.lines!.push(i)
+    const near = regions.filter((r) => ABSORB_LABELS.has(r.label))
+    const best = near.length ? argmaxBy(near, (r) => [-gap(lb, r.bbox)]) : null
+    if (best && gap(lb, best.bbox) <= SNAP * (lb[3] - lb[1])) best.lines!.push(i)
+    else loose.push(i)
   }
+  return groupLoose(lines, loose, [...regions, ...others].map((r) => r.bbox))
+}
+
+/** _group_loose: runs of uncovered lines, top to bottom; a gap over 1.5 lines or a block in between starts a new one. */
+function groupLoose(lines: AksonLine[], idxs: number[], boxes: BBox[]): WorkBlock[] {
+  const groups: WorkBlock[] = []
+  const sorted = [...idxs].sort((p, q) => lines[p].bbox[1] - lines[q].bbox[1] || lines[p].bbox[0] - lines[q].bbox[0] || idxs.indexOf(p) - idxs.indexOf(q))
+  for (const i of sorted) {
+    const b = lines[i].bbox
+    const g = groups[groups.length - 1]
+    if (g) {
+      const u: BBox = [Math.min(g.bbox[0], b[0]), Math.min(g.bbox[1], b[1]), Math.max(g.bbox[2], b[2]), Math.max(g.bbox[3], b[3])]
+      if (b[1] - g.bbox[3] <= 1.5 * (b[3] - b[1]) && !boxes.some((x) => inside(center(x), u) || overlap(x, u) > 0.5 * area(x))) {
+        g.bbox = u
+        g.lines!.push(i)
+        continue
+      }
+    }
+    groups.push({ label: 'text', score: 1, bbox: [...b], order: null, lines: [i] })
+  }
+  return groups
 }
 
 /** Slides and screenshots are often labelled `image`: keep their text by relabelling text-rich ones. */
@@ -377,12 +408,17 @@ export class AksonOCR {
         rest = [{ label: 'text', score: 1, bbox: [0, 0, w, h], order: 0 }]
         blocks.push(rest[0])
       }
-      assignLines(lines, free, rest)
+      const loose = assignLines(lines, free, rest, tables)
+      if (loose.length) {
+        rest.push(...loose)
+        blocks.push(...loose)
+        fillMissingOrder(blocks)
+      }
       for (const b of rest) b.lines!.sort(byLineKey(lines))
       promoteTextRichFigures(rest, lines, w * h)
       const outBlocks: AksonBlock[] = []
       const md: string[] = []
-      const sorted = blocks.map((b, i) => ({ b, i })).sort((p, q) => p.b.order - q.b.order || p.i - q.i).map((x) => x.b)
+      const sorted = blocks.map((b, i) => ({ b, i })).sort((p, q) => p.b.order! - q.b.order! || p.i - q.i).map((x) => x.b)
       for (const b of sorted) {
         const idx = b.lines ?? []
         const text = [...idx]
@@ -392,7 +428,7 @@ export class AksonOCR {
           .join('\n')
         const part = blockMarkdown(b, text, idx.length)
         if (part) md.push(part)
-        outBlocks.push({ label: b.label, bbox: b.bbox.map(r1) as BBox, score: r4(b.score), order: b.order, text, html: b.html || undefined, lineIds: [...idx] })
+        outBlocks.push({ label: b.label, bbox: b.bbox.map(r1) as BBox, score: r4(b.score), order: b.order!, text, html: b.html || undefined, lineIds: [...idx] })
       }
       const text = outBlocks
         .filter((b) => b.text && !FIGURE_LABELS.has(b.label))

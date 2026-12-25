@@ -5,9 +5,9 @@ Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 This product bundles and adapts third-party work:
 
-  OpenThai2.1-OCR-Text-20261118 (v2.1.4) by iApp Technology (Apache-2.0)
-  https://huggingface.co/iapp/OpenThai2.1-OCR-Text-20261118
-  The model files (det.onnx, rec.onnx, rec2.onnx, rec_dict.txt, config.json, det.yml) are
+  OpenThai2.2-OCR-Text-20261127 (v2.2.1) by iApp Technology (Apache-2.0)
+  https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127
+  The model files (det.onnx, rec.onnx, rec2.onnx, judge9.onnx, rec_dict.txt, config.json, det.yml) are
   redistributed unmodified. src/ocr/ is a TypeScript port of the model's
   reference runtime (runtime/line_engine.py, runtime/thai_norm.py).
 
@@ -26,7 +26,7 @@ This product bundles and adapts third-party work:
   post-processing it vendors.
 
   Those models include or are derived from:
-    PP-OCRv6_medium_det, PP-DocLayoutV3, PP-LCNet_x1_0_doc_ori and
+    PP-OCRv6_medium_det, PP-DocLayoutV4, PP-LCNet_x1_0_doc_ori and
     PP-LCNet_x1_0_textline_ori, and PP-OCRv6_tiny_rec (fine-tuned)
     Copyright (c) PaddlePaddle Authors (Apache-2.0)
     Table Transformer v1.1-all (table structure)

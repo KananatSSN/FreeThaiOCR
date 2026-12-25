@@ -1,15 +1,16 @@
 """Golden outputs for the AksonOCR-Lite port, from the reference Python package.
 
 Usage (from the repo root; see README "Regenerating parity goldens" for the pinned environment):
-    AKSONOCR_WEIGHTS=public/models/akson-<rev7> python -I tests/parity/make_akson_goldens.py
+    AKSONOCR_WEIGHTS=public/models/akson-<rev7> python -I tests/parity/make_akson_goldens.py [name ...]
 
-For every tests/fixtures/*.png it writes tests/parity/goldens/akson/<name>.json with:
+For every tests/fixtures/*.png (or only the named ones, to split the work over processes) it writes tests/parity/goldens/akson/<name>.json with:
   det:  the detector's quads on the upright page (module-level parity)
   text: text mode, i.e. Converter.page with the layout model returning no blocks
   doc:  document mode, Converter.page as shipped (layout, table OCR, table grids, Markdown)
 """
 import json
 import os
+import sys
 from pathlib import Path
 
 import cv2
@@ -38,6 +39,8 @@ def page(p):
 
 
 for png in sorted(fx.glob("*.png")):
+    if sys.argv[1:] and png.stem not in sys.argv[1:]:
+        continue
     img = cv2.imread(str(png))
     upright = rotate(img, doc.page_ori(img))
     r = {

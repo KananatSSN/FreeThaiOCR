@@ -47,7 +47,7 @@ test('AksonOCR tab: loads on request, reads only the page on screen, exports fol
   expect(akson.pages[0].text).toMatch(/ใบแจ้งค่าบริการ/)
   await page.getByRole('tab', { name: 'OpenThai' }).click()
   const openthai = JSON.parse((await save(page, 'JSON with positions (.json)')).body)
-  expect(openthai.pages[1].engine).toBe('OpenThai2.1-OCR-Text-20261118')
+  expect(openthai.pages[1].engine).toBe('OpenThai2.2-OCR-Text-20261127')
 
   // The agreement to download is remembered: after a reload the tab reads straight away.
   await page.reload()
