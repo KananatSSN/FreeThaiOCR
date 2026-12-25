@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="_base.css">
+<style>
+  /* Old-style ๙ (typewriters, letterpress): a long tail bent over to the right, drawn over the
+     font's own ๙. The recognizer reads some of them as ๕; judge9 turns those back. */
+  @font-face { font-family: SarabunLocal; src: url(../../../public/fonts/Sarabun-Regular.ttf); }
+  body { font-family: SarabunLocal; font-size: 40px; padding: 60px 80px; }
+  .l { line-height: 110px; white-space: nowrap; }
+  .n { position: relative; }
+  .n svg { position: absolute; left: 0; bottom: 0; width: 1em; height: 1em; overflow: visible; }
+</style>
+<div id="lines"></div>
+<script>
+// Tail in em from the glyph's origin on the baseline.
+const TAIL = '<path d="M.37 -.39 C.34 -.59 .36 -.8 .47 -.57" fill="none" stroke="#111" stroke-width=".073"/>'
+for (const t of [
+  'เมื่อปี ๒๔๙๙ มีวัด ๑๙ แห่ง',
+  'หมู่บ้านนี้มีบ้าน ๙ หลัง และมีคน ๕๙ คน',
+  'ตั้งแต่วันที่ ๙ ถึงวันที่ ๑๕ ของเดือน',
+  'รวมเงินทำบุญทั้งสิ้น ๙๕๙ บาท',
+]) {
+  const d = document.createElement('div'); d.className = 'l'
+  d.innerHTML = t.replace(/๙/g, `<span class="n">๙<svg viewBox="0 -1 1 1">${TAIL}</svg></span>`)
+  document.getElementById('lines').append(d)
+}
+// The svg's bottom edge must sit on the baseline.
+document.fonts.ready.then(() => {
+  for (const n of document.querySelectorAll('.n')) {
+    const mark = document.createElement('span')
+    mark.style.cssText = 'display:inline-block;width:0;height:0'
+    n.prepend(mark)
+    n.querySelector('svg').style.bottom = `${n.getBoundingClientRect().bottom - mark.getBoundingClientRect().bottom}px`
+    mark.remove()
+  }
+  document.title = 'ready'
+})
+</script>

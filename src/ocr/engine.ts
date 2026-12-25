@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Derived from runtime/line_engine.py in iapp/OpenThai2.1-OCR-Text-20261118
-// (https://huggingface.co/iapp/OpenThai2.1-OCR-Text-20261118), Copyright (c) iApp Technology,
+// Derived from runtime/line_engine.py in iapp/OpenThai2.2-OCR-Text-20261127
+// (https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127), Copyright (c) iApp Technology,
 // licensed under the Apache License 2.0. Ported to TypeScript and modified by the
 // FreeThaiOCR contributors. See NOTICE.
 // LineOCR: TypeScript port of runtime/line_engine.py from
-// iapp/OpenThai2.1-OCR-Text-20261118 (Apache-2.0). Detector -> line splitting ->
+// iapp/OpenThai2.2-OCR-Text-20261127 (Apache-2.0). Detector -> line splitting ->
 // orientation/deskew -> recognition (and the rec2 re-read) -> reading order ->
-// floating-mark re-read -> filtering.
+// floating-mark re-read -> old-style ๙ check (judge9) -> filtering. The reference's optional
+// photo dewarping (pre.dewarp, off by default) is not ported.
 import type { Mat } from '@techstark/opencv-js'
 import { buildConfig, type OcrConfig } from './config'
 import { CvOps, type CV } from './cvops'
@@ -45,6 +46,8 @@ export interface ModelFiles {
    * Latin letters inside Thai words. A loader is called the first time one shows up.
    */
   rec2?: InferenceModel | (() => Promise<InferenceModel>)
+  /** The ๙ classifier, used only on lines with a character read as ๕; may be a loader like rec2. */
+  judge9?: InferenceModel | (() => Promise<InferenceModel>)
   recDict: string
   configJson?: Record<string, unknown>
   detYml?: string
@@ -66,11 +69,15 @@ const now = () => (typeof performance !== 'undefined' ? performance.now() : Date
 const LATIN = new Set('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz')
 const DIGIT_CLASS = new Set('0123456789๐๑๒๓๔๕๖๗๘๙')
 
+/** _only_nines: the two readings differ in nothing but ๕ turned into ๙. */
+const onlyNines = (a: string, b: string) => a.length === b.length && [...a].every((ch, i) => ch === b[i] || (ch === '๕' && b[i] === '๙'))
+
 export class LineOCR {
   readonly cfg: OcrConfig
   readonly ops: CvOps
   private rec: Recognizer
   private rec2: Promise<Recognizer> | null = null
+  private judge9: Promise<InferenceModel> | null = null
   private files: ModelFiles
   private chars: string[]
 
@@ -95,6 +102,20 @@ export class LineOCR {
       this.rec2 = p
     }
     return this.rec2
+  }
+
+  /** The ๙ classifier, loaded on first use; null when the config or the files leave it out. */
+  private nineJudge(): Promise<InferenceModel> | null {
+    const src = this.files.judge9
+    if (!this.cfg.judge9.file || !src) return null
+    if (!this.judge9) {
+      const p = typeof src === 'function' ? src() : Promise.resolve(src)
+      p.catch(() => {
+        if (this.judge9 === p) this.judge9 = null
+      })
+      this.judge9 = p
+    }
+    return this.judge9
   }
 
   detect(img: Mat): Promise<Quad[]> {
@@ -150,6 +171,7 @@ export class LineOCR {
       const frag = fragments(page.boxes, page.rec)
       if (this.cfg.marks.enabled) for (const j of await this.attachMarks(img, page, frag)) frag.add(j)
       boxes = page.boxes
+      const nine = await this.ninePass(img, page, frag)
       const back = inv3(tf)
       const t2 = now()
 
@@ -171,10 +193,20 @@ export class LineOCR {
             dropped.push({ ...entry, reason })
             continue
           }
+          let chars = page.chars.get(i)
+          const n9 = nine.get(i)
+          if (n9) {
+            let next = fixScripts(canonical(n9.text))
+            if (this.cfg.join.decimal_comma) next = decimalComma(next)
+            if (onlyNines(text, next)) {
+              text = entry.text = next
+              chars = n9.chars
+            }
+          }
           parts.push(text)
           lines.push({
             ...entry,
-            words: words(page.chars.get(i), boxes[i], text, conf).map((wd) => ({ ...wd, box: roundBox(applyM(back, wd.box)) })),
+            words: words(chars, boxes[i], text, conf).map((wd) => ({ ...wd, box: roundBox(applyM(back, wd.box)) })),
           })
         }
         if (parts.length) {
@@ -195,6 +227,53 @@ export class LineOCR {
     } finally {
       img.delete()
     }
+  }
+
+  /**
+   * _nine_pass: typewriters and old letterpress draw ๙ with a long tail that the recognizer
+   * reads as ๕. Every character read as ๕ is shown to a small classifier; returns the lines
+   * where it saw a ๙, with those characters changed.
+   */
+  private async ninePass(img: Mat, page: Page, frag: Set<number>): Promise<Map<number, { text: string; chars: CharSpan[] }>> {
+    const out = new Map<number, { text: string; chars: CharSpan[] }>()
+    const at: { i: number; k: number }[] = []
+    const wins: Uint8Array[] = []
+    for (const [i, { text }] of page.rec) {
+      const ch = page.chars.get(i)
+      if (frag.has(i) || !text.includes('๕') || !ch?.length || ch.map((c) => c[0]).join('') !== text) continue
+      const line = this.ops.cropLine(img, page.boxes[i], 0)
+      try {
+        if (line.rows >= 1.5 * line.cols) continue // a vertical run: read turned, its places are not these
+        ch.forEach((c, k) => {
+          if (c[0] !== '๕') return
+          at.push({ i, k })
+          wins.push(this.ops.nineWindow(line, c[1], c[2]))
+        })
+      } finally {
+        line.delete()
+      }
+    }
+    const pending = at.length ? this.nineJudge() : null
+    // Not downloadable right now (offline before it was ever needed): keep the first reading.
+    const judge = pending && (await pending.catch(() => null))
+    if (!judge) return out
+    const size = 48 * 80
+    for (let b = 0; b < at.length; b += 64) {
+      const part = wins.slice(b, b + 64)
+      const x = new Float32Array(part.length * size)
+      part.forEach((win, n) => {
+        for (let p = 0; p < size; p++) x[n * size + p] = Math.fround(win[p] / 127.5) - 1
+      })
+      const { data } = await judge.run(x, [part.length, 1, 48, 80])
+      part.forEach((_, n) => {
+        if (data[n] < this.cfg.judge9.threshold) return
+        const { i, k } = at[b + n]
+        const chars = [...(out.get(i)?.chars ?? page.chars.get(i)!)]
+        chars[k] = ['๙', chars[k][1], chars[k][2], chars[k][3]]
+        out.set(i, { text: chars.map((c) => c[0]).join(''), chars })
+      })
+    }
+    return out
   }
 
   /**

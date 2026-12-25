@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Derived from runtime/line_engine.py in iapp/OpenThai2.1-OCR-Text-20261118
-// (https://huggingface.co/iapp/OpenThai2.1-OCR-Text-20261118), Copyright (c) iApp Technology,
+// Derived from runtime/line_engine.py in iapp/OpenThai2.2-OCR-Text-20261127
+// (https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127), Copyright (c) iApp Technology,
 // licensed under the Apache License 2.0. Ported to TypeScript and modified by the
 // FreeThaiOCR contributors. See NOTICE.
 // Image operations on OpenCV.js Mats, mirroring the cv2 calls of the reference.
@@ -92,6 +92,33 @@ export class CvOps {
     const out = new cv.Mat()
     cv.resize(img, out, new cv.Size(w, h), 0, 0, interp ?? cv.INTER_LINEAR)
     return out
+  }
+
+  /**
+   * _nine_window: a 48x80 grey window of a line image (BGR) centred on the character read
+   * from x0..x1 (shares of its width); past the ends the edge columns repeat.
+   */
+  nineWindow(line: Mat, x0: number, x1: number): Uint8Array {
+    const cv = this.cv
+    return this.scoped((keep) => {
+      const g = keep(this.gray(line))
+      const h: number = g.rows
+      const w: number = g.cols
+      const px: Uint8Array = g.data
+      const cx = ((x0 + x1) / 2) * w
+      const a = pyRound(cx - h)
+      const cut = keep(new cv.Mat(h, pyRound(cx + h) - a, cv.CV_8UC1))
+      const cw: number = cut.cols
+      const o: Uint8Array = cut.data
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < cw; x++) o[y * cw + x] = px[y * w + Math.min(Math.max(a + x, 0), w - 1)]
+      }
+      const r = keep(this.resize(cut, 96, 48, h > 48 ? cv.INTER_AREA : cv.INTER_LINEAR))
+      const src: Uint8Array = r.data
+      const out = new Uint8Array(48 * 80)
+      for (let y = 0; y < 48; y++) out.set(src.subarray(y * 96 + 8, y * 96 + 88), y * 80)
+      return out
+    })
   }
 
   /**

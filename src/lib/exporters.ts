@@ -67,7 +67,7 @@ const buildTxt = (e: FileEntry) => new Blob([allText(e.pages)], { type: 'text/pl
 /** Markdown: document-mode pages as read (or edited), other pages as paragraphs; pages split by rules. */
 const buildMd = (e: FileEntry) => new Blob([e.pages.map((p) => pageText(p)).join('\n\n---\n\n') + '\n'], { type: 'text/markdown;charset=utf-8' })
 
-const ENGINE_NAMES = { openthai: 'OpenThai2.1-OCR-Text-20261118', akson: 'AksonOCR-Lite (fp16)' } as const
+const ENGINE_NAMES = { openthai: 'OpenThai2.2-OCR-Text-20261127', akson: 'AksonOCR-Lite (fp16)' } as const
 
 function buildJson(e: FileEntry): Blob {
   const data = {

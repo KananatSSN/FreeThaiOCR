@@ -937,6 +937,7 @@
  "dropped": [],
  "text_angle": 0.0,
  "rotation": 180,
+ "dewarp": null,
  "det_boxes": [
   [
    [

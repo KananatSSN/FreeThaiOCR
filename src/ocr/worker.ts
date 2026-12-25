@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 // OCR worker: everything heavy (OpenCV.js, ONNX Runtime, the models) lives here
 // and loads lazily on the first request, so the UI thread never blocks.
-// Two engines: OpenThai 2.1 (default) and AksonOCR-Lite (fp16), whose document mode
+// Two engines: OpenThai 2.2 (default) and AksonOCR-Lite (fp16), whose document mode
 // (layout + tables) downloads its two large models only when first used.
 import * as Comlink from 'comlink'
 import type * as OrtNS from 'onnxruntime-web'
@@ -124,7 +124,7 @@ async function createEngine(model: EngineModel, backend: Backend, onStage?: Stag
         const res = []
         for (const name of s.outputNames) {
           const t = out[name]
-          res.push({ data: (await t.getData()) as Float32Array | Int32Array, dims: t.dims })
+          res.push({ data: (await t.getData()) as Float32Array | Int32Array | BigInt64Array, dims: t.dims })
           t.dispose()
         }
         for (const t of Object.values(feeds)) t.dispose()
@@ -147,7 +147,7 @@ async function createEngine(model: EngineModel, backend: Backend, onStage?: Stag
       lineOri: sessions[3],
       charset: JSON.parse(text(charset)),
       loadLayout: async () => {
-        const [layout, tatr] = await fetchFiles('akson', ['layout.onnx', 'tatr.onnx'], (p) => documentProgress?.(p))
+        const [layout, tatr] = await fetchFiles('akson', ['layout_v4.onnx', 'tatr.onnx'], (p) => documentProgress?.(p))
         return { layout: await wrap(layout), tatr: await wrap(tatr) }
       },
     })
@@ -164,7 +164,10 @@ async function createEngine(model: EngineModel, backend: Backend, onStage?: Stag
   // Latin letters inside Thai words), so most visitors never download it.
   const rec2File = (configJson as { rec2?: { file?: string } }).rec2?.file
   const loadRec2 = rec2File ? async () => wrap((await fetchFiles('openthai', [rec2File]))[0]) : undefined
-  const engine = new LineOCR(cv, { det, rec, rec2: loadRec2, recDict: text(recDict), configJson, detYml: text(detYml) })
+  // Likewise the ๙ classifier: only for pages with a character read as ๕.
+  const judge9File = (configJson as { judge9?: { file?: string } }).judge9?.file
+  const loadJudge9 = judge9File ? async () => wrap((await fetchFiles('openthai', [judge9File]))[0]) : undefined
+  const engine = new LineOCR(cv, { det, rec, rec2: loadRec2, judge9: loadJudge9, recDict: text(recDict), configJson, detYml: text(detYml) })
   onStage?.('ready')
   return { engine: { kind: 'openthai', engine }, info }
 }

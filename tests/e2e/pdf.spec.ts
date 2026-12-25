@@ -25,7 +25,7 @@ test('PDF: every page OCR\'d (born-digital too), exports', async ({ page }) => {
   // Page 1 has its own text layer, but the text shown is the model's reading of it.
   await expect(page.getByText('Page 1 of 3')).toBeVisible()
   await expect(page.locator('textarea').first()).toHaveValue(/ใบแจ้งค่าบริการ/, { timeout: 90_000 })
-  await expect(page.getByText('OpenThai 2.1', { exact: true })).toBeVisible()
+  await expect(page.getByText('OpenThai 2.2', { exact: true })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'All pages read' })).toBeVisible({ timeout: 90_000 })
   await page.getByRole('button', { name: 'Next page' }).click()
   await expect(page.locator('textarea').first()).toHaveValue(/ประกาศเรื่องการปรับปรุงระบบบริการออนไลน์/)
@@ -45,7 +45,7 @@ test('PDF: every page OCR\'d (born-digital too), exports', async ({ page }) => {
   expect(txt).toContain('จดหมายข่าวประจำเดือน')
   const json = JSON.parse(readFileSync(await dl('JSON with positions (.json)'), 'utf8'))
   expect(json.pages).toHaveLength(3)
-  expect(json.pages.map((p: { engine: string }) => p.engine)).toEqual(Array(3).fill('OpenThai2.1-OCR-Text-20261118'))
+  expect(json.pages.map((p: { engine: string }) => p.engine)).toEqual(Array(3).fill('OpenThai2.2-OCR-Text-20261127'))
   expect(json.pages[0].lines.length).toBeGreaterThan(0)
   expect(json.pages[1].lines[0].box).toHaveLength(4)
 

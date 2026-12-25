@@ -81,7 +81,7 @@ export function ExportMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="truncate text-xs text-muted-foreground">{t('export.thisFile', { name: fileName(file) })}</DropdownMenuLabel>
-        <p className="px-2 pb-1 text-xs text-muted-foreground">{t('export.engine', { engine: engine === 'akson' ? 'AksonOCR-Lite' : 'OpenThai 2.1' })}</p>
+        <p className="px-2 pb-1 text-xs text-muted-foreground">{t('export.engine', { engine: engine === 'akson' ? 'AksonOCR-Lite' : 'OpenThai 2.2' })}</p>
         <DropdownMenuItem onSelect={copyAll}>
           <ClipboardCopy /> {t('export.copyAll')}
         </DropdownMenuItem>

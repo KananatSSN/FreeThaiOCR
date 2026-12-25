@@ -20,7 +20,7 @@ test('isolated, reads the page automatically', async ({ page }) => {
   expect(errors.filter((e) => !/favicon/.test(e))).toEqual([])
 })
 
-test('2.1 runtime: rec2 is fetched only when needed; digit cells and decimal commas', async ({ page, context }) => {
+test('rec2 is fetched only when needed; digit cells and decimal commas', async ({ page, context }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const rec2: string[] = []
@@ -40,5 +40,25 @@ test('2.1 runtime: rec2 is fetched only when needed; digit cells and decimal com
   await expect(text).toHaveValue(/รวมทั้งสิ้น 6 280\.50/)
   await expect(text).toHaveValue(/วัน M T W H F/)
   expect(rec2.length).toBeGreaterThan(0) // twice behind the production service worker (its own fetch)
+  expect(errors).toEqual([])
+})
+
+test('old-style ๙: judge9 is fetched only when a ๕ was read, and corrects it', async ({ page, context }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const judge9: string[] = []
+  context.on('request', (r) => /\/models\/[^/]+\/judge9\.onnx$/.test(r.url()) && judge9.push(r.url()))
+  await page.goto('/?lng=en')
+  await page.locator('input[type=file]').first().setInputFiles(fixture('en_doc.png'))
+  await expect(page.locator('textarea').first()).toHaveValue(/Quarterly Maintenance Notice/)
+  expect(judge9).toEqual([])
+
+  // The recognizer alone reads ๒๔๙๙ as ๒๔๕๕; the real ๕ in ๑๕ stays.
+  await page.goto('/?lng=en')
+  await page.locator('input[type=file]').first().setInputFiles(fixture('nine.png'))
+  const text = page.locator('textarea').first()
+  await expect(text).toHaveValue(/๒๔๙๕ มีวัด ๑๙ แห่ง/)
+  await expect(text).toHaveValue(/๑๕ ของเดือน/)
+  expect(judge9.length).toBeGreaterThan(0)
   expect(errors).toEqual([])
 })

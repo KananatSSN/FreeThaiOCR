@@ -36,7 +36,7 @@ function CopyButton({ text, label }: { text: string; label?: string }) {
   )
 }
 
-const ENGINE_LABEL: Record<EngineModel, string> = { openthai: 'OpenThai 2.1', akson: 'AksonOCR-Lite' }
+const ENGINE_LABEL: Record<EngineModel, string> = { openthai: 'OpenThai 2.2', akson: 'AksonOCR-Lite' }
 
 /** One engine's reading of the page on screen, editable. */
 function ReadView({ engine }: { engine: EngineModel }) {

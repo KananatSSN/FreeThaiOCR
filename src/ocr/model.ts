@@ -11,9 +11,9 @@ export interface TensorIn {
   dims: number[]
 }
 
-/** Any output tensor (the layout model also returns int32 counts and masks). */
+/** Any output tensor (the layout model also returns an int32 count and int64 query indices). */
 export interface TensorAnyOut {
-  data: Float32Array | Int32Array
+  data: Float32Array | Int32Array | BigInt64Array
   dims: readonly number[]
 }
 

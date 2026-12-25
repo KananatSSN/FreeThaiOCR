@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Derived from runtime/thai_norm.py and runtime/line_engine.py in iapp/OpenThai2.1-OCR-Text-20261118
-// (https://huggingface.co/iapp/OpenThai2.1-OCR-Text-20261118), Copyright (c) iApp Technology,
+// Derived from runtime/thai_norm.py and runtime/line_engine.py in iapp/OpenThai2.2-OCR-Text-20261127
+// (https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127), Copyright (c) iApp Technology,
 // licensed under the Apache License 2.0. Ported to TypeScript and modified by the
 // FreeThaiOCR contributors. See NOTICE.
 // Port of runtime/thai_norm.py and the text helpers of runtime/line_engine.py
-// (OpenThai2.1-OCR-Text-20261118, Apache-2.0). Keep in step with the Python reference:
+// (OpenThai2.2-OCR-Text-20261127, Apache-2.0). Keep in step with the Python reference:
 // tests/parity checks this module against its output.
 
 // Legacy Thai glyph variants (shifted/lowered marks, tail-less ฐ ญ) -> standard code points.

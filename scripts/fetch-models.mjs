@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Downloads the OCR model files pinned in models.json into public/models/<key>-<rev7>/ and
 // verifies their SHA-256. Files that already match are skipped.
-//   openthai: OpenThai 2.1 OCR Text (Apache-2.0, iApp Technology)
+//   openthai: OpenThai 2.2 OCR Text (Apache-2.0, iApp Technology)
 //   akson:    AksonOCR-Lite (Apache-2.0, Teetouch Jaknamon / Remtir), our fp16 web copy
 // The revision is part of the URL, so the server can cache them as immutable.
 // Before the fp16 copy is published (revision ""), AKSON_LOCAL_DIR or ./.akson-fp16

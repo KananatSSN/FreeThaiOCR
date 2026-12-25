@@ -20,22 +20,22 @@ from onnxconverter_common import float16
 from onnxruntime.transformers.onnx_model import OnnxModel
 
 REPO = "Remtir/AksonOCR-Lite"
-REVISION = "576fa7b148b628656eb6fb70917d3e8c488bab3d"
+REVISION = "eb3c0b5390e43378b7b9d5145f7dc65d6d834bfa"
 SOURCES = {
     "det.onnx": "eb13b44b25bb36f89528b68720af8a61d9cf381176107f465db1757b65d086e1",
     "rec.onnx": "e34fd1a1fe5cb5cdefc8696be652cb93b54f62ae8b1cd9a7e41263211ac29564",
     "rec_charset.json": "f021d4a5f34d9434431feecd86c48b85d4a625d2fc5ff01e6d0f44e137fcd4c0",
     "doc_ori.onnx": "af9a0a4f317ff0709ce752067807f819cb15d883f8ecad89f28df1c6ee2d9c92",
     "textline_ori.onnx": "38aa97cd4be591e0ad304e659f07ba30d946f27a63315433f6659c69c8778345",
-    "layout.onnx": "45bf71750b00739a41fc209f132eb104a4d6b5bb29483c9078164d8b87cf28ba",
+    "layout_v4.onnx": "47e158c877ba082674a00463e01a52aa84917f3ba5a2c77731688c85eb4b6e75",
     "tatr.onnx": "d8882704aa5f96a773dd3f5caea929e9270dbb3885254af022242983ade27e30",
     "LICENSE": "c8b1046eea2bf2e2d4ebf0f643965ce0ba5cba920e77b90ecead07a41cde98c7",
-    "NOTICE": "cc76ea7a62e886cfe3adcfaf11c3b0a1fe98a89d86a9f403dbe63b8d683a63d9",
+    "NOTICE": "fbe6f5d1ed15f71b088de43998da5368d9b6c510a3d1ba916c061167e69bb45d",
 }
 # Small CNNs: the plain converter. The two transformer models (layout, table) need ONNX Runtime's
 # converter with these ops kept in float32, or the graph does not load (Cast type mismatches).
 SIMPLE = ["det.onnx", "rec.onnx", "doc_ori.onnx", "textline_ori.onnx"]
-TRANSFORMER = ["layout.onnx", "tatr.onnx"]
+TRANSFORMER = ["layout_v4.onnx", "tatr.onnx"]
 KEEP_FP32 = ["Cast", "Resize", "TopK", "NonMaxSuppression", "Range", "Gather", "GatherElements", "ArgMax"]
 
 sha256 = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
