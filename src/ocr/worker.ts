@@ -30,8 +30,8 @@ async function loadOrt(backend: Backend): Promise<typeof OrtNS> {
   if (backend === 'webgpu') {
     const [ort, wasm, mjs] = await Promise.all([
       import('onnxruntime-web/webgpu'),
-      import('onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url'),
-      import('onnxruntime-web/ort-wasm-simd-threaded.jsep.mjs?url'),
+      import('onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url'),
+      import('onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url'),
     ])
     ort.env.wasm.wasmPaths = { wasm: wasm.default, mjs: mjs.default }
     return ort
@@ -43,6 +43,18 @@ async function loadOrt(backend: Backend): Promise<typeof OrtNS> {
   ])
   ort.env.wasm.wasmPaths = { wasm: wasm.default, mjs: mjs.default }
   return ort
+}
+
+/**
+ * The WebGPU runtime handles one asynchronous call at a time, across all sessions: creating two
+ * sessions at once throws. Queue its calls; the CPU runtime needs no queue.
+ */
+let gpuQueue: Promise<unknown> = Promise.resolve()
+function oneAtATime<T>(backend: Backend, job: () => Promise<T>): Promise<T> {
+  if (backend !== 'webgpu') return job()
+  const result = gpuQueue.then(job)
+  gpuQueue = result.catch(() => {})
+  return result
 }
 
 async function loadCv() {
@@ -95,23 +107,23 @@ async function createEngine(model: EngineModel, backend: Backend, onStage?: Stag
   onStage?.('runtime')
   const isolated = self.crossOriginIsolated === true
   const threads = isolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1
-  const [ort, cv] = await Promise.all([loadOrt(backend), loadCv()])
-  ort.env.wasm.numThreads = threads
-  ort.env.logLevel = 'error'
+  const [mainOrt, cv] = await Promise.all([loadOrt(backend), loadCv()])
 
-  const opts: OrtNS.InferenceSession.SessionOptions = {
-    executionProviders: backend === 'webgpu' ? ['webgpu', 'wasm'] : ['wasm'],
-    graphOptimizationLevel: 'all',
-    logSeverityLevel: 3, // the fp16 Akson models make ORT warn about unused initializers
-  }
-  const wrap = async (bytes: Uint8Array): Promise<InferenceModel> => {
-    const s = await ort.InferenceSession.create(bytes, opts)
+  const wrapWith = async (ort: typeof OrtNS, backend: Backend, bytes: Uint8Array): Promise<InferenceModel> => {
+    ort.env.wasm.numThreads = threads
+    ort.env.logLevel = 'error'
+    const opts: OrtNS.InferenceSession.SessionOptions = {
+      executionProviders: backend === 'webgpu' ? ['webgpu', 'wasm'] : ['wasm'],
+      graphOptimizationLevel: 'all',
+      logSeverityLevel: 3, // the fp16 Akson models make ORT warn about unused initializers
+    }
+    const s = await oneAtATime(backend, () => ort.InferenceSession.create(bytes, opts))
     const input = s.inputNames[0]
     const output = s.outputNames[0]
     return {
       async run(data, dims) {
         const feeds = { [input]: new ort.Tensor('float32', data, dims) }
-        const out = await s.run(feeds)
+        const out = await oneAtATime(backend, () => s.run(feeds))
         const t = out[output]
         // getData() downloads GPU tensors; for CPU tensors it returns the data as is.
         const res = { data: (await t.getData()) as Float32Array, dims: t.dims }
@@ -120,7 +132,7 @@ async function createEngine(model: EngineModel, backend: Backend, onStage?: Stag
       },
       async runAll(named) {
         const feeds = Object.fromEntries(Object.entries(named).map(([k, v]) => [k, new ort.Tensor('float32', v.data, v.dims)]))
-        const out = await s.run(feeds)
+        const out = await oneAtATime(backend, () => s.run(feeds))
         const res = []
         for (const name of s.outputNames) {
           const t = out[name]
@@ -132,6 +144,7 @@ async function createEngine(model: EngineModel, backend: Backend, onStage?: Stag
       },
     }
   }
+  const wrap = (bytes: Uint8Array) => wrapWith(mainOrt, backend, bytes)
   const info = { backend, model, threads, isolated }
   const progress = (stage: InitStage) => (p: number | null) => onStage?.(stage, p)
 
@@ -148,7 +161,9 @@ async function createEngine(model: EngineModel, backend: Backend, onStage?: Stag
       charset: JSON.parse(text(charset)),
       loadLayout: async () => {
         const [layout, tatr] = await fetchFiles('akson', ['layout_v4.onnx', 'tatr.onnx'], (p) => documentProgress?.(p))
-        return { layout: await wrap(layout), tatr: await wrap(tatr) }
+        // The layout model casts to 64-bit floats, which the WebGPU runtime (1.31) supports neither on
+        // the GPU nor in its CPU part. Run it in the plain CPU runtime, whatever the backend.
+        return { layout: await wrapWith(await loadOrt('wasm'), 'wasm', layout), tatr: await wrap(tatr) }
       },
     })
     onStage?.('ready')
