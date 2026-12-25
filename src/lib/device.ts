@@ -1,5 +1,5 @@
 // Whether this device should be offered AksonOCR-Lite's document mode (layout + tables: +114 MB
-// download, up to ~0.9 GB of memory on the CPU path). With the GPU switched on, most of that stays
+// download, up to ~0.9 GB of memory on the CPU path). With the GPU switched on, part of that stays
 // off the CPU heap; otherwise we want a computer (8 GB reported, or a fine pointer when unknown).
 import type { Backend } from '@/ocr/worker'
 

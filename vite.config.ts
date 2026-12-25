@@ -106,6 +106,9 @@ export default defineConfig({
               cacheName: 'freethaiocr-runtime',
               expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 365 },
               cacheableResponse: { statuses: [200] },
+              // The runtime's .mjs is requested both with and without an Origin header, so a server
+              // sending "Vary: Origin" (vite preview, some proxies) would make the cached copy miss.
+              matchOptions: { ignoreVary: true },
             },
           },
         ],
